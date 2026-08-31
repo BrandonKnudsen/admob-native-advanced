@@ -6,17 +6,20 @@ export class AdMobNativeAdvancedWeb {
         console.log('Loading ad in web', options);
         throw new Error('AdMob Native Advanced is not supported on web platform');
     }
-    async reportClick(adId) {
-        console.log('Reporting click for ad:', adId);
+    async reportClick(options) {
+        console.log('Reporting click for ad:', options.adId);
     }
-    async reportImpression(adId) {
-        console.log('Reporting impression for ad:', adId);
+    async reportImpression(options) {
+        console.log('Reporting impression for ad:', options.adId);
     }
     async positionNativeAd(options) {
         console.log('Positioning native ad (web):', options);
     }
     async hideNativeAd(options) {
         console.log('Hiding native ad (web):', options);
+    }
+    async destroyAd(options) {
+        console.log('Destroying ad (web):', options);
     }
     async configureNativeAdStyle(options) {
         console.log('Configuring native ad style (web):', options);

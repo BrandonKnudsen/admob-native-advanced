@@ -12,34 +12,56 @@ export interface AdMobNativeAdvancedPlugin {
   loadAd(options: LoadAdOptions): Promise<NativeAdData>;
 
   /**
-   * Report ad click to AdMob
-   * @param adId The ID of the ad that was clicked
+   * Report ad click to AdMob.
+   *
+   * @deprecated Both platforms render ads with the Google Mobile Ads SDK's own
+   * native ad view, which records clicks itself. This method resolves without
+   * doing anything and will be removed in a future release.
+   * @param options Options containing the ad ID
    */
-  reportClick(adId: string): Promise<void>;
+  reportClick(options: ReportAdOptions): Promise<void>;
 
   /**
-   * Report ad impression to AdMob
-   * @param adId The ID of the ad that was shown
+   * Report ad impression to AdMob.
+   *
+   * @deprecated Both platforms render ads with the Google Mobile Ads SDK's own
+   * native ad view, which records impressions itself. This method resolves
+   * without doing anything and will be removed in a future release.
+   * @param options Options containing the ad ID
    */
-  reportImpression(adId: string): Promise<void>;
+  reportImpression(options: ReportAdOptions): Promise<void>;
 
   /**
-   * Position and show the native ad view on iOS
+   * Position and show the native ad view over the web view.
+   *
+   * Coordinates and sizes are CSS pixels, as returned by
+   * `getBoundingClientRect()`; the plugin converts them to native units.
    * @param options Positioning and ad ID
    */
   positionNativeAd(options: PositionNativeAdOptions): Promise<void>;
 
   /**
-   * Hide or remove the native ad view on iOS
-   * @param adId The ID of the ad to hide
+   * Hide and detach the native ad view. The ad stays loaded and can be
+   * positioned again; call `destroyAd` to release it for good.
+   * @param options Options containing the ad ID
    */
   hideNativeAd(options: HideNativeAdOptions): Promise<void>;
 
   /**
-   * Configure native ad view styling on iOS
+   * Configure native ad view styling
    * @param options Styling options for the native ad view
    */
   configureNativeAdStyle(options: ConfigureNativeAdStyleOptions): Promise<void>;
+
+  /**
+   * Release a loaded ad and its native view.
+   *
+   * Native ads hold native resources that are not freed by garbage collection,
+   * so every ad returned by `loadAd` should be destroyed once it is no longer
+   * on screen — otherwise memory use grows with every ad loaded.
+   * @param options Options containing the ad ID
+   */
+  destroyAd(options: DestroyAdOptions): Promise<void>;
 
   /**
    * Handle scroll events for native ad synchronization
@@ -74,19 +96,19 @@ export interface PositionNativeAdOptions {
    */
   adId: string;
   /**
-   * Screen X coordinate (pixels)
+   * Screen X coordinate (CSS pixels)
    */
   x: number;
   /**
-   * Screen Y coordinate (pixels)
+   * Screen Y coordinate (CSS pixels)
    */
   y: number;
   /**
-   * Width of the ad view (pixels)
+   * Width of the ad view (CSS pixels)
    */
   width: number;
   /**
-   * Height of the ad view (pixels)
+   * Height of the ad view (CSS pixels)
    */
   height: number;
 }
@@ -94,6 +116,20 @@ export interface PositionNativeAdOptions {
 export interface HideNativeAdOptions {
   /**
    * The ID of the ad to hide
+   */
+  adId: string;
+}
+
+export interface DestroyAdOptions {
+  /**
+   * The ID of the ad to release
+   */
+  adId: string;
+}
+
+export interface ReportAdOptions {
+  /**
+   * The ID of the ad the event relates to
    */
   adId: string;
 }
@@ -254,7 +290,8 @@ export interface NativeAdData {
   isContentAd?: boolean;
 
   /**
-   * Whether the ad is rendered natively (iOS only)
+   * Whether the ad is rendered by the native SDK. True on iOS and Android;
+   * position it with `positionNativeAd` rather than drawing the assets in HTML.
    */
   nativeRendered?: boolean;
 }
