@@ -2,16 +2,34 @@
 
 ## Overview
 
-This plugin provides Google AdMob Native Advanced Ads support for Capacitor applications with a hybrid approach:
+This plugin provides Google AdMob Native Advanced Ads support for Capacitor applications:
 
-- **iOS**: Native rendering using `GADNativeAdView` overlays for proper click tracking and URL handling
-- **Android**: JavaScript rendering with programmatic click/impression reporting (or native rendering if desired)
-- **Web**: Mock data for development
+- **iOS**: Native rendering using `NativeAdView` overlays for proper click tracking and URL handling
+- **Android**: Native rendering using `NativeAdView` overlays, same as iOS
+- **Web**: No-op stubs for development
+
+Google Mobile Ads requires native ad assets to be displayed through the SDK's own
+`NativeAdView`; that is what enables viewability measurement, click attribution,
+video creatives and AdChoices. Rendering the assets as HTML in the web view
+breaks all four, so the plugin positions a native overlay instead.
+
+## Requirements
+
+| | Minimum |
+|---|---|
+| Capacitor | 8.0 |
+| iOS deployment target | 15.0 |
+| Xcode | 16.0 |
+| Android `minSdkVersion` | 24 |
+| Android `compileSdkVersion` | 36 |
+| JDK (Android build) | 21 |
+
+For Capacitor 5/6/7 apps, stay on plugin `1.x`.
 
 ## Installation
 
 ```bash
-npm install your-plugin-name
+npm install @brandonknudsen/admob-native-advanced
 npx cap sync
 ```
 
@@ -25,7 +43,8 @@ npx cap sync
 <string>ca-app-pub-xxxxxxxxxxxxxxxx~yyyyyyyyyy</string>
 ```
 
-2. Ensure your `ios/Podfile` includes the Google Mobile Ads SDK (usually auto-included).
+2. Set the iOS deployment target to 15.0 or higher, then run `pod install`. The
+   Google Mobile Ads SDK (13.9) is pulled in automatically by the plugin's podspec.
 
 ### Android Setup
 
@@ -34,6 +53,18 @@ npx cap sync
 <meta-data
     android:name="com.google.android.gms.ads.APPLICATION_ID"
     android:value="ca-app-pub-xxxxxxxxxxxxxxxx~yyyyyyyyyy"/>
+```
+
+This metadata is **required** — the plugin does not declare an application ID of
+its own, and the Google Mobile Ads SDK throws at startup when it is missing.
+
+2. Set the Capacitor 8 SDK levels in `android/variables.gradle`:
+```gradle
+ext {
+    minSdkVersion = 24
+    compileSdkVersion = 36
+    targetSdkVersion = 36
+}
 ```
 
 ## Usage
@@ -424,13 +455,13 @@ AdMobNativeAdvanced.addListener('adDidDismissScreen', (data) => {
 
 ## Best Practices
 
-### iOS Native Rendering
+### Native Rendering (iOS and Android)
 1. **Positioning**: Use `getBoundingClientRect()` for accurate positioning
 2. **Scroll Handling**: Update positions on scroll with throttling
 3. **Visibility**: Hide ads when not visible to save resources
 4. **Cleanup**: Always call `hideNativeAd()` when components unmount
 
-### Android/Web Rendering
+### Web
 1. **Click Handling**: Manually call `reportClick()` for tracking
 2. **Impression Tracking**: Call `reportImpression()` when ad becomes visible
 3. **Styling**: Match your app's design system
@@ -451,7 +482,7 @@ Use these test ad unit IDs:
 
 ### iOS Issues
 - **Overlay not visible**: Check if positioning coordinates are correct
-- **Clicks not working**: Ensure `GADNativeAdView` has correct frame and is in view hierarchy
+- **Clicks not working**: Ensure `NativeAdView` has correct frame and is in view hierarchy
 - **Layout issues**: Verify Auto Layout constraints in `setupNativeAdViewLayout`
 
 ### Android Issues

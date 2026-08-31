@@ -108,3 +108,7 @@ ui-debug.log
 # Temporary files
 *.tmp
 *.temp 
+# Android build artifacts
+android/.gradle/
+android/build/
+android/local.properties

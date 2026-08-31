@@ -1,13 +1,13 @@
 # Capacitor AdMob Native Advanced Plugin
 
-A Capacitor plugin for displaying Google AdMob Native Advanced Ads in Ionic and Angular applications with a **hybrid approach**: native iOS rendering for proper click tracking and JavaScript rendering for Android/web. Perfect for social media feeds and content walls.
+A Capacitor plugin for displaying Google AdMob Native Advanced Ads in Ionic and Angular applications. Ads are rendered by the Google Mobile Ads SDK's own native ad view on **both iOS and Android** and positioned as an overlay over your web content, so click tracking, viewability measurement, video creatives and AdChoices all work the way Google requires. Perfect for social media feeds and content walls.
 
 ## Features
 
-- ✅ **Hybrid Rendering Approach**
-  - **iOS**: Native `GADNativeAdView` overlays with automatic click/impression tracking
-  - **Android**: JavaScript rendering with programmatic tracking
-  - **Web**: Mock data for development
+- ✅ **Native Rendering on Both Platforms**
+  - **iOS**: `NativeAdView` overlays with automatic click/impression tracking
+  - **Android**: `NativeAdView` overlays with automatic click/impression tracking
+  - **Web**: No-op stubs for development
 - ✅ Load Native Advanced Ads from Google AdMob
 - ✅ Extract ad assets (headline, body, images, call-to-action, etc.)
 - ✅ **iOS Native Overlays** - Seamless integration with webview positioning
@@ -18,17 +18,41 @@ A Capacitor plugin for displaying Google AdMob Native Advanced Ads in Ionic and 
 - ✅ AdChoices compliance with proper positioning
 - ✅ Cross-platform (iOS & Android)
 - ✅ TypeScript support with comprehensive interfaces
-- ✅ Base64 encoded image data URLs for custom rendering
+- ✅ Video creative support via the SDK's `MediaView`
 - ✅ **Responsive Positioning** - Handles scroll, resize, and orientation changes
 
-## Why Hybrid Approach?
+## Why Native Rendering?
 
-**iOS Issue**: Google Mobile Ads SDK v11+ requires native `GADNativeAdView` components for proper click tracking and URL opening. Extracting assets to JavaScript breaks this functionality.
+Google Mobile Ads requires that native ad assets be displayed through the SDK's
+own `NativeAdView`, with each asset registered to the matching view property.
+That registration is what lets the SDK measure viewability, attribute clicks and
+render AdChoices — none of which it can do for markup drawn inside a WebView.
 
-**Our Solution**: 
-- **iOS**: Load ads natively, render in `GADNativeAdView`, overlay on webview
-- **Android**: Keep existing JavaScript rendering for simplicity
-- **Result**: Native behavior on iOS, consistent experience across platforms
+Pulling the assets out and rendering them as HTML therefore:
+
+- **breaks measurement** — the SDK cannot see WebView content, so impressions and
+  clicks go unrecorded, or have to be self-reported (which reads as invalid traffic);
+- **drops video demand** — video creatives can only be played by `MediaView`;
+- **loses AdChoices** — the overlay the SDK draws inside `NativeAdView` is required;
+- **is slow** — every asset has to cross the bridge as a base64 data URL.
+
+Both platforms now load ads natively, render them in a `NativeAdView`, and
+overlay that view on the web view at coordinates your web layer supplies.
+
+## Requirements
+
+| | Minimum |
+|---|---|
+| Capacitor | 8.0 |
+| iOS deployment target | 15.0 |
+| Xcode | 16.0 |
+| Android `minSdkVersion` | 24 |
+| Android `compileSdkVersion` | 36 |
+| JDK (Android build) | 21 |
+
+Native ad SDKs used: Google Mobile Ads **13.9** (iOS) and **play-services-ads 25.4.0** (Android).
+
+For Capacitor 5/6/7 apps, stay on plugin `1.x`.
 
 ## Installation
 
@@ -57,6 +81,19 @@ Add the following to your `android/app/src/main/AndroidManifest.xml`:
         android:name="com.google.android.gms.ads.APPLICATION_ID"
         android:value="ca-app-pub-xxxxxxxxxxxxxxxx~yyyyyyyyyy" />
 </application>
+```
+
+> **Required.** The plugin does not declare an application ID of its own, so the
+> Google Mobile Ads SDK will throw at startup if this metadata is missing.
+
+Also make sure `android/variables.gradle` targets the Capacitor 8 baseline:
+
+```gradle
+ext {
+    minSdkVersion = 24
+    compileSdkVersion = 36
+    targetSdkVersion = 36
+}
 ```
 
 #### iOS
@@ -541,41 +578,52 @@ Load a native advanced ad.
 
 **Returns:** Promise with ad data including all available assets
 
-#### `reportClick(adId: string): Promise<void>`
+#### `reportClick(options: ReportAdOptions): Promise<void>` *(deprecated)*
 
-Report ad click to AdMob for tracking (Android only - iOS handles automatically).
-
-**Parameters:**
-- `adId` (string): The ID of the ad that was clicked
-
-#### `reportImpression(adId: string): Promise<void>`
-
-Report ad impression to AdMob for tracking (Android only - iOS handles automatically).
+**Deprecated.** Clicks are recorded by the SDK on both platforms. Resolves without
+doing anything; will be removed in a future release.
 
 **Parameters:**
-- `adId` (string): The ID of the ad that was shown
+- `options.adId` (string): The ID of the ad that was clicked
 
-#### `positionNativeAd(options: PositionNativeAdOptions): Promise<void>` *(iOS only)*
+#### `reportImpression(options: ReportAdOptions): Promise<void>` *(deprecated)*
 
-Position and show the native ad view overlay on iOS.
+**Deprecated.** Impressions are recorded by the SDK on both platforms. Resolves
+without doing anything; will be removed in a future release.
+
+**Parameters:**
+- `options.adId` (string): The ID of the ad that was shown
+
+#### `destroyAd(options: DestroyAdOptions): Promise<void>`
+
+Release a loaded ad and its native view. Native ads hold native resources that
+garbage collection does not free, so destroy every ad returned by `loadAd` once
+it leaves the screen.
+
+**Parameters:**
+- `options.adId` (string): The ID of the ad to release
+
+#### `positionNativeAd(options: PositionNativeAdOptions): Promise<void>`
+
+Position and show the native ad view overlay. Coordinates are CSS pixels (as returned by `getBoundingClientRect()`); the plugin converts them to native units, including the display-density conversion on Android.
 
 **Parameters:**
 - `options.adId` (string): The ID of the ad to position
-- `options.x` (number): Screen X coordinate in pixels
-- `options.y` (number): Screen Y coordinate in pixels  
-- `options.width` (number): Width in pixels
-- `options.height` (number): Height in pixels
+- `options.x` (number): Screen X coordinate in CSS pixels
+- `options.y` (number): Screen Y coordinate in CSS pixels
+- `options.width` (number): Width in CSS pixels
+- `options.height` (number): Height in CSS pixels
 
-#### `hideNativeAd(options: HideNativeAdOptions): Promise<void>` *(iOS only)*
+#### `hideNativeAd(options: HideNativeAdOptions): Promise<void>`
 
-Hide or remove the native ad view overlay on iOS.
+Hide and detach the native ad view. The ad stays loaded and can be positioned again.
 
 **Parameters:**
 - `options.adId` (string): The ID of the ad to hide
 
-#### `configureNativeAdStyle(options: ConfigureNativeAdStyleOptions): Promise<void>` *(iOS only)*
+#### `configureNativeAdStyle(options: ConfigureNativeAdStyleOptions): Promise<void>`
 
-Configure the styling of the native ad view overlay on iOS.
+Configure the styling of the native ad view overlay.
 
 **Parameters:**
 - `options.adId` (string): The ID of the ad to style
@@ -605,7 +653,7 @@ interface NativeAdData {
 }
 ```
 
-#### `NativeAdViewStyle` *(iOS only)*
+#### `NativeAdViewStyle`
 
 ```typescript
 interface NativeAdViewStyle {
@@ -625,7 +673,7 @@ interface NativeAdViewStyle {
 }
 ```
 
-## Event Listeners *(iOS only)*
+## Event Listeners *(iOS)*
 
 ```typescript
 import { AdMobNativeAdvanced } from '@brandonknudsen/admob-native-advanced';
@@ -726,7 +774,7 @@ try {
 
 3. **iOS: Ads not showing or clicks not working**
    - Check that you've added the GADApplicationIdentifier to Info.plist
-   - Verify your iOS deployment target is 13.0 or higher
+   - Verify your iOS deployment target is 15.0 or higher
    - Ensure `positionNativeAd()` is called after ad load
    - Check that positioning coordinates are correct
 
@@ -737,8 +785,9 @@ try {
 
 5. **Android: Ads not showing**
    - Check that you've added the APPLICATION_ID metadata to AndroidManifest.xml
-   - Verify your minSdkVersion is 21 or higher
-   - Ensure you're calling `reportClick()` and `reportImpression()`
+   - Verify your minSdkVersion is 24 or higher
+   - Ensure `positionNativeAd()` is called after the ad loads — the native
+     overlay is invisible until it has been positioned
 
 ### Debug Mode
 
@@ -752,9 +801,35 @@ if (!environment.production) {
 }
 ```
 
-## Migration from Previous Versions
+## Migration
 
-If you're upgrading from a version without iOS native rendering:
+### 1.x → 2.0.0 (Capacitor 8)
+
+`2.0.0` targets Capacitor 8 and the current ad SDKs. The JavaScript API is unchanged;
+the platform requirements are not.
+
+1. **Upgrade the host app to Capacitor 8** (`npm i @capacitor/core@8 @capacitor/cli@8 @capacitor/ios@8 @capacitor/android@8`).
+2. **Android:** raise `minSdkVersion` to 24 and `compileSdkVersion`/`targetSdkVersion` to 36
+   in `android/variables.gradle`, and build with JDK 21.
+3. **Android:** declare `com.google.android.gms.ads.APPLICATION_ID` in your app's
+   `AndroidManifest.xml`. Earlier versions of this plugin shipped Google's *test*
+   application ID inside the library manifest; that has been removed, so apps that
+   relied on it will now fail to initialise until they add their own.
+4. **iOS:** raise the deployment target to 15.0 and run `pod install` to pick up
+   Google Mobile Ads 13.9.
+5. **Android now renders ads natively.** The plugin no longer expects you to draw
+   ad assets in HTML: call `positionNativeAd()` on Android exactly as you already
+   do on iOS, and use the returned `nativeRendered` flag (now `true` on both
+   platforms) to decide whether to render a placeholder. See
+   [Why Native Rendering?](#why-native-rendering) for the reasoning.
+6. **`reportClick` / `reportImpression` now take an options object** —
+   `reportClick({ adId })` rather than `reportClick(adId)`. Both are deprecated
+   no-ops; the SDK records these events itself. The old positional form never
+   worked on Android, since Capacitor passes argument one as the options object.
+7. **Destroy ads you are done with** with the new `destroyAd({ adId })`.
+8. Re-run `npx cap sync`.
+
+### Upgrading from a version without iOS native rendering
 
 1. Update your Angular components to support the hybrid approach
 2. Add iOS-specific positioning logic
